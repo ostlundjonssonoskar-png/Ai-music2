@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Min musikspelare</title>
+<meta name="claude:search" content="En musikspelare där man lägger in egna låtfiler och lyssnar på dem i en spellista, och låter AI mixa en låt så den låter bättre. Man drar in MP3- eller WAV-filer, väljer stil, jämför original och mix och laddar ner den mixade låten som MP3. Sidan ser ut som en skivspelare med en snurrande vinylskiva. Kallas även mp3-spelare, jukebox, automastering eller AI-mixer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: lekfull men städad, som en bra hemmastereo.
+   IDEA: en skivspelare – varje låt du lägger in blir en skiva på tallriken; AI-mixen är studion bredvid.
+   PICTURE: stor snurrande vinylskiva med etikett i låtens färg, tonarm som lyfts.
+   COLOUR and TYPE: vitt / nattsvart, korall #ff4d3d som accent, djupblå #1b2b5e som stöd; Familjen Grotesk.
+   LAYOUT: skivspelaren vänster, spellistan höger; staplas under 760px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f0f12);--ink:light-dark(#15151a,#f2f2f4);--mut:light-dark(#62626c,#a4a4ae);--line:light-dark(#e6e6ea,#26262c);--card:light-dark(#f5f5f7,#18181d);--acc:#ff4d3d;--blue:light-dark(#1b2b5e,#8fa6ff);--deck:light-dark(#1b2b5e,#1a1d2b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;min-width:44px;border-radius:12px}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;text-wrap:balance;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,16px)}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;margin-bottom:24px}
+header p{margin:4px 0 0;color:var(--mut)}
+.add{background:var(--acc);color:#fff;font-weight:700;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.add:hover:not(:disabled){filter:brightness(1.08)}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,32px)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+<header>
+  <div><h1>Min musikspelare</h1><p>Lägg in dina låtar, lyssna och låt AI mixa dem.</p></div>
+  <button class="add" id="addBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Lägg till låtar</button>
+  <input type="file" id="file" accept="audio/*" multiple hidden>
+</header>
+
+<div class="grid">
+<style>
+.deck{background:var(--deck);color:#fff;border-radius:24px;padding:clamp(18px,3vw,32px);display:flex;flex-direction:column;gap:20px;position:relative;overflow:hidden}
+.plate{position:relative;width:min(100%,380px);aspect-ratio:1;margin:0 auto}
+.rec{position:absolute;inset:4%;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#1c1c1f 2px 4px);box-shadow:0 18px 40px rgba(0,0,0,.45),inset 0 0 0 2px #000;animation:spin 3.2s linear infinite;animation-play-state:paused}
+.rec::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent 0 12%,rgba(255,255,255,.13) 16%,transparent 22% 60%,rgba(255,255,255,.09) 64%,transparent 70%)}
+.lbl{position:absolute;inset:34%;border-radius:50%;background:var(--lc,#ff4d3d);display:grid;place-items:center;text-align:center;padding:10%;font-weight:700;font-size:clamp(11px,2.2vw,14px);line-height:1.15;color:#fff;overflow:hidden}
+.lbl::after{content:"";position:absolute;width:8%;aspect-ratio:1;border-radius:50%;background:var(--deck)}
+.lbl span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;transform:translateY(-38%)}
+.playing .rec{animation-play-state:running}
+@keyframes spin{to{transform:rotate(360deg)}}
+.arm{position:absolute;right:-2%;top:2%;width:36%;height:62%;transform-origin:78% 10%;transform:rotate(-26deg);transition:transform .6s ease;pointer-events:none}
+.playing .arm,.paused .arm{transform:rotate(0deg)}
+.now{text-align:center}
+.now b{display:block;font-size:22px;line-height:1.2;overflow-wrap:anywhere}
+.now small{color:#c9d0ea}
+.bar{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;font-size:14px;color:#c9d0ea}
+.bar span{white-space:nowrap;width:3.2em}.bar span:last-child{text-align:right}
+input[type=range]{flex:1;accent-color:var(--acc);height:28px}
+.ctl{display:flex;justify-content:center;align-items:center;gap:clamp(4px,2vw,14px)}
+.ctl button{color:#fff;display:grid;place-items:center;position:relative}
+.ctl button:hover{background:rgba(255,255,255,.1)}
+.ctl .on{color:var(--acc)}
+.big{width:68px;height:68px;border-radius:50%!important;background:var(--acc)!important;box-shadow:0 8px 20px rgba(255,77,61,.4)}
+.vol{display:flex;align-items:center;gap:10px;max-width:280px;margin:0 auto;width:100%}
+.aib{background:rgba(255,255,255,.12);color:#fff;font-weight:700;padding:0 18px;display:inline-flex;gap:8px;align-items:center;justify-content:center;align-self:center}
+.aib:hover:not(:disabled){background:rgba(255,255,255,.2)}
+</style>
+<section class="deck" id="deck" aria-label="Spelare">
+  <div class="plate">
+    <div class="rec" id="rec"><div class="lbl" id="lbl"><span id="lblTxt">Ingen låt</span></div></div>
+    <svg class="arm" viewBox="0 0 100 170" aria-hidden="true"><circle cx="78" cy="16" r="14" fill="#d9dce6"/><circle cx="78" cy="16" r="6" fill="#8a90a6"/><path d="M78 16 L70 120 L46 150" stroke="#d9dce6" stroke-width="6" fill="none" stroke-linecap="round"/><rect x="34" y="144" width="22" height="16" rx="3" fill="#ff4d3d" transform="rotate(-35 45 152)"/></svg>
+  </div>
+  <div class="now"><b id="nowT">Lägg till en låt för att börja</b><small id="nowS">MP3, WAV, OGG, M4A …</small></div>
+  <div class="bar"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Spola"><span id="dur">0:00</span></div>
+  <div class="ctl">
+    <button id="shuf" type="button" aria-label="Blanda" title="Blanda"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button id="prev" type="button" aria-label="Föregående"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+    <button id="play" class="big" type="button" aria-label="Spela"><svg id="pIco" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+    <button id="next" type="button" aria-label="Nästa"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    <button id="rep" type="button" aria-label="Upprepa" title="Upprepa: av"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><b id="rep1" style="position:absolute;font-size:10px;bottom:6px;right:8px" hidden>1</b></button>
+  </div>
+  <div class="vol"><svg width="20" height="20" viewBox="0 0 24 24" fill="#c9d0ea" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/></svg><input type="range" id="vol" min="0" max="100" value="80" aria-label="Volym"></div>
+  <button class="aib" id="aiNow" type="button" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20 15 9M14 4v3M19 9h3M18 5l2-2M12 2v0M21 13v0"/><path d="M17 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="currentColor"/></svg>AI-mixa den här låten</button>
+</section>
+
+<style>
+.list{display:flex;flex-direction:column;gap:12px}
+.search{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-size:16px}
+.drop{border:2px dashed var(--line);border-radius:18px;padding:28px 16px;text-align:center;color:var(--mut);transition:border-color .2s,background .2s;cursor:pointer}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.drop b{color:var(--ink)}
+ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#ol li{display:flex;align-items:center;gap:4px;padding:6px 4px 6px 8px;border-radius:14px;background:var(--card);border:1px solid transparent}
+#ol li.act{border-color:var(--acc)}
+.dot{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:13px}
+.t{flex:1;overflow:hidden;text-align:left;padding:0 6px}.t b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+li>input{flex:1;font-weight:600;border:1px solid var(--acc);border-radius:8px;padding:6px 8px;background:var(--bg);font-size:16px}
+.t small{color:var(--mut);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;background:var(--acc);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:0 6px;margin-left:6px}
+.ib{flex:none;color:var(--mut);display:grid;place-items:center}.ib:hover{color:var(--ink);background:var(--line)}
+.ib.ai{color:var(--acc)}
+@media(max-width:520px){.ib.up{display:none}}
+.meta{display:flex;justify-content:space-between;gap:8px;color:var(--mut);font-size:14px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,160%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;transition:transform .3s;z-index:20;max-width:calc(100% - 32px)}
+.toast.show{transform:translate(-50%,0)}
+.toast button{color:var(--acc);font-weight:700;min-height:32px}
+</style>
+<section class="list" aria-label="Spellista">
+  <input class="search" id="q" type="search" placeholder="Sök bland dina låtar" aria-label="Sök">
+  <div class="meta"><span id="count">0 låtar</span><span id="note">Sparas i den här webbläsaren</span></div>
+  <ol id="ol"></ol>
+  <div class="drop" id="drop"><b>Dra hit ljudfiler</b><br>eller tryck på ”Lägg till låtar”</div>
+</section>
+</div>
+</div>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,10,20,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.ov[hidden]{display:none}
+.pan{background:var(--bg);color:var(--ink);border-radius:22px;width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto;padding:clamp(20px,4vw,30px);position:relative;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.pan h2{font-size:28px;line-height:1.1;margin:0 48px 4px 0}
+.pan>p{margin:0 0 16px;color:var(--mut);overflow-wrap:anywhere}
+.x{position:absolute;top:12px;right:12px;color:var(--mut)}.x:hover{background:var(--line)}
+.lab{font-weight:600;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.chips button{border:1.5px solid var(--line);padding:0 14px;border-radius:999px;font-size:15px}
+.chips button[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent);font-weight:600}
+.pan .add{width:100%;height:52px}
+.steps{margin:18px 0 0;gap:10px}
+.steps li{display:flex;gap:10px;align-items:center;color:var(--mut)}
+.steps li::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--line)}
+.steps li.go{color:var(--ink);font-weight:600}.steps li.go::before{border-color:var(--acc);border-top-color:transparent;animation:spin .8s linear infinite}
+.steps li.ok{color:var(--ink)}.steps li.ok::before{background:var(--acc);border-color:var(--acc)}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:12px}.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.res{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.why{background:var(--card);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.why b{display:block;margin-bottom:4px}
+.prm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 16px}
+.prm div{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.prm dt{font-size:13px;color:var(--mut)}.prm dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ab{display:flex;gap:8px;margin-bottom:10px}
+.ab button{flex:1;border:1.5px solid var(--line);font-weight:600}
+.ab button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+.err{color:var(--acc);font-weight:600;margin:12px 0 0}
+.small{font-size:14px;color:var(--mut);margin:10px 0 0}
+</style>
+<div class="ov" id="mx" hidden>
+ <div class="pan" role="dialog" aria-modal="true" aria-labelledby="mxH">
+  <button class="x" id="mxX" type="button" aria-label="Stäng"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="mxH">AI-mixa låten</h2>
+  <p id="mxSong"></p>
+  <p class="lab">Hur ska den låta?</p>
+  <div class="chips" id="sty">
+   <button type="button" data-s="Balanserad och tydlig, som en proffsig radiomix" aria-pressed="true">Balanserad</button>
+   <button type="button" data-s="Mer och fetare bas, klubbkänsla">Mer bas</button>
+   <button type="button" data-s="Klarare sång och mer närvaro i mellanregistret">Klarare sång</button>
+   <button type="button" data-s="Högre och punchigare, mycket energi">Högre &amp; punchigare</button>
+   <button type="button" data-s="Varm och mjuk, lugn och behaglig">Varm &amp; mjuk</button>
+  </div>
+  <button class="add" id="go" type="button">Mixa låten</button>
+  <ol class="steps" id="steps"></ol>
+  <div class="prog" id="prog" hidden><i id="progI"></i></div>
+  <p class="err" id="err" hidden></p>
+  <div class="res" id="res" hidden>
+   <div class="why"><b id="whyH">Så här mixade AI:n</b><span id="why"></span></div>
+   <dl class="prm" id="prm"></dl>
+   <p class="lab">Jämför</p>
+   <div class="ab"><button type="button" id="abO" aria-pressed="false">Original</button><button type="button" id="abM" aria-pressed="false">AI-mix</button></div>
+   <button class="add" id="dl" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>Ladda ner MP3</button>
+   <p class="small" id="dlNote">Den mixade låten ligger också i din spellista.</p>
+  </div>
+ </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="undo" type="button">Ångra</button></div>
+<audio id="au" preload="metadata"></audio>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const au=$('au'),ol=$('ol');
+const COLS=['#ff4d3d','#2f6bff','#f5a400','#00a389','#e8458b','#7a5cff','#ff7a1a','#1aa3d9'];
+const SR=44100;
+let songs=[],cur=-1,shuffle=false,repeat=0,dbh=null,lastDel=null,toastT,sample=null,downloads=null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{if(!isFinite(s))return'0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const sleep=()=>new Promise(r=>setTimeout(r,0));
+const canDl=s=>!!(s&&s.ext);
+
+/* ---------- lagring ---------- */
+function openDB(){return new Promise(r=>{try{const q=indexedDB.open('musikspelare',1);q.onupgradeneeded=()=>q.result.createObjectStore('songs',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
+function tx(mode,fn){if(!dbh)return Promise.resolve();return new Promise(r=>{try{const t=dbh.transaction('songs',mode);const res=fn(t.objectStore('songs'));t.oncomplete=()=>r(res&&res.result);t.onerror=()=>r()}catch(e){r()}})}
+const save=s=>tx('readwrite',st=>st.put({id:s.id,name:s.name,blob:s.blob,dur:s.dur,col:s.col,order:s.order,ext:s.ext,mixed:!!s.mixed,src:s.src||null,info:s.info||null}));
+const del=id=>tx('readwrite',st=>st.delete(id));
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function getDur(url){return new Promise(r=>{const a=new Audio();a.preload='metadata';a.onloadedmetadata=()=>r(a.duration);a.onerror=()=>r(0);a.src=url})}
+async function addFiles(files){
+  const list=[...files].filter(f=>f.type.startsWith('audio')||/\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i.test(f.name));
+  if(!list.length){toast('Det där var ingen ljudfil');return}
+  for(const f of list){
+    const url=URL.createObjectURL(f);
+    const ext=(f.name.match(/\.([a-z0-9]+)$/i)||[,''])[1].toLowerCase();
+    const s={id:newId(),name:f.name.replace(/\.[^.]+$/,'').replace(/_+/g,' '),blob:f,url,ext,dur:await getDur(url),col:COLS[songs.length%COLS.length],order:Date.now()+songs.length};
+    songs.push(s);save(s);
+  }
+  render();toast(list.length===1?'1 låt tillagd':list.length+' låtar tillagda');
+  if(cur<0)load(songs.length-list.length,false);
+}
+
+/* ---------- lista ---------- */
+const I={
+ ai:'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 20 15 9"/><path d="M17 3l1 2.5 2.5 1-2.5 1L17 10l-1-2.5-2.5-1 2.5-1z" fill="currentColor"/></svg>',
+ dl:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg>',
+ ren:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+ up:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 15l6-6 6 6"/></svg>',
+ del:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>'};
+function render(){
+  const q=$('q').value.trim().toLowerCase();
+  $('count').textContent=songs.length+(songs.length===1?' låt':' låtar');
+  $('drop').style.padding=songs.length?'18px 16px':'48px 16px';
+  ol.innerHTML=songs.map((s,i)=>q&&!s.name.toLowerCase().includes(q)?'':`<li class="${i===cur?'act':''}" data-i="${i}">
+    <span class="dot" style="background:${s.col}">${i===cur&&!au.paused?'<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>':i+1}</span>
+    <button class="t" data-a="play"><b>${esc(s.name)}</b><small>${fmt(s.dur)}</small>${s.mixed?'<span class="tag">AI-mix</span>':''}</button>
+    ${s.mixed?'':`<button class="ib ai" data-a="mix" aria-label="AI-mixa" title="AI-mixa">${I.ai}</button>`}
+    ${canDl(s)&&downloads?`<button class="ib" data-a="dl" aria-label="Ladda ner" title="Ladda ner">${I.dl}</button>`:''}
+    <button class="ib" data-a="ren" aria-label="Byt namn" title="Byt namn">${I.ren}</button>
+    <button class="ib up" data-a="up" aria-label="Flytta upp" title="Flytta upp"${i===0?' disabled':''}>${I.up}</button>
+    <button class="ib" data-a="del" aria-label="Ta bort" title="Ta bort">${I.del}</button></li>`).join('');
+  if(q&&!ol.children.length)ol.innerHTML='<li style="color:var(--mut);padding:14px">Ingen låt matchar sökningen.</li>';
+  $('aiNow').disabled=cur<0||!!(songs[cur]&&songs[cur].mixed);
+}
+
+/* ---------- spelare ---------- */
+function load(i,autoplay=true,at=0){
+  if(i<0||i>=songs.length)return;
+  cur=i;const s=songs[i];
+  if(!s.url)s.url=URL.createObjectURL(s.blob);
+  au.src=s.url;
+  if(at)au.addEventListener('loadedmetadata',()=>{au.currentTime=Math.min(at,au.duration-0.5)},{once:true});
+  $('nowT').textContent=s.name;$('nowS').textContent=`Låt ${i+1} av ${songs.length}`;
+  $('lblTxt').textContent=s.name;$('lbl').style.setProperty('--lc',s.col);
+  if(autoplay)play();else{setState();render()}
+}
+function play(){if(cur<0){if(songs.length)load(0);return}au.play().catch(()=>toast('Kunde inte spela filen'))}
+function setState(){
+  const d=$('deck');d.classList.toggle('playing',!au.paused);d.classList.toggle('paused',au.paused&&cur>=0&&au.currentTime>0);
+  $('pIco').innerHTML=au.paused?'<path d="M7 4v16l13-8z"/>':'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+  $('play').setAttribute('aria-label',au.paused?'Spela':'Pausa');
+}
+function next(manual){
+  if(!songs.length)return;
+  if(repeat===2&&!manual){au.currentTime=0;play();return}
+  let n;
+  if(shuffle&&songs.length>1){do n=Math.floor(Math.random()*songs.length);while(n===cur)}
+  else n=cur+1;
+  if(n>=songs.length){if(repeat===1||manual)n=0;else{au.pause();au.currentTime=0;setState();render();return}}
+  load(n);
+}
+function prev(){if(au.currentTime>3){au.currentTime=0;return}load(cur>0?cur-1:songs.length-1)}
+
+au.addEventListener('play',()=>{setState();render()});
+au.addEventListener('pause',()=>{setState();render()});
+au.addEventListener('ended',()=>next(false));
+au.addEventListener('timeupdate',()=>{$('cur').textContent=fmt(au.currentTime);if(au.duration){$('seek').value=au.currentTime/au.duration*1000;$('dur').textContent=fmt(au.duration)}});
+$('seek').addEventListener('input',e=>{if(au.duration)au.currentTime=e.target.value/1000*au.duration});
+$('vol').addEventListener('input',e=>{au.volume=e.target.value/100;try{localStorage.setItem('mp-vol',e.target.value)}catch(_){}});
+$('play').onclick=()=>au.paused?play():au.pause();
+$('next').onclick=()=>next(true);$('prev').onclick=prev;
+$('shuf').onclick=()=>{shuffle=!shuffle;$('shuf').classList.toggle('on',shuffle);$('shuf').title='Blanda: '+(shuffle?'på':'av')};
+$('rep').onclick=()=>{repeat=(repeat+1)%3;$('rep').classList.toggle('on',repeat>0);$('rep1').hidden=repeat!==2;$('rep').title='Upprepa: '+['av','alla','en låt'][repeat]};
+$('addBtn').onclick=()=>$('file').click();
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('q').oninput=render;
+$('aiNow').onclick=()=>openMix(songs[cur]);
+
+ol.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.closest('li').dataset.i,s=songs[i],a=b.dataset.a;
+  if(a==='play'){i===cur?(au.paused?play():au.pause()):load(i)}
+  else if(a==='mix')openMix(s);
+  else if(a==='dl')download(s);
+  else if(a==='up'&&i>0){[songs[i-1],songs[i]]=[songs[i],songs[i-1]];[songs[i-1].order,songs[i].order]=[songs[i].order,songs[i-1].order];if(cur===i)cur--;else if(cur===i-1)cur++;save(songs[i]);save(songs[i-1]);render()}
+  else if(a==='del'){
+    songs.splice(i,1);del(s.id);lastDel={s,i};
+    if(i===cur){au.pause();au.removeAttribute('src');cur=-1;$('nowT').textContent=songs.length?'Välj en låt':'Lägg till en låt för att börja';$('nowS').textContent='';$('lblTxt').textContent='Ingen låt';$('cur').textContent=$('dur').textContent='0:00';$('seek').value=0;setState()}
+    else if(i<cur)cur--;
+    render();toast(`”${s.name}” borttagen`,true);
+  }
+  else if(a==='ren'){
+    const t=b.closest('li').querySelector('.t');const inp=document.createElement('input');inp.value=s.name;inp.setAttribute('aria-label','Nytt namn');
+    t.replaceWith(inp);inp.focus();inp.select();let fin=false;
+    const done=ok=>{if(fin)return;fin=true;if(ok&&inp.value.trim()){s.name=inp.value.trim();save(s);if(i===cur){$('nowT').textContent=s.name;$('lblTxt').textContent=s.name}}render()};
+    inp.onkeydown=ev=>{if(ev.key==='Enter')done(true);if(ev.key==='Escape')done(false)};inp.onblur=()=>done(true);
+  }
+});
+$('undo').onclick=()=>{if(!lastDel)return;const{s,i}=lastDel;songs.splice(i,0,s);if(cur>=i)cur++;save(s);lastDel=null;render();$('toast').classList.remove('show')};
+function toast(m,u){$('tMsg').textContent=m;$('undo').hidden=!u;$('toast').classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('show'),4000)}
+
+async function download(s){
+  if(!downloads){toast('Nedladdning fungerar inte i den här vyn');return}
+  try{await downloads.save({filename:s.name.replace(/[\\/:*?"<>|]+/g,' ').trim()+'.'+s.ext,data:s.blob});toast('Låten laddas ner')}
+  catch(e){if(e&&e.code==='declined')return;toast(e&&e.code==='host_unavailable'?'Öppna sidan i en webbläsare för att ladda ner':'Nedladdningen gick inte')}
+}
+
+/* ---------- AI-mix ---------- */
+let mixSrc=null,mixOut=null,style=$('sty').querySelector('button').dataset.s,busy=false;
+const STEPS=['Lyssnar av låten','AI väljer inställningar','Mixar och mastrar','Gör en MP3'];
+function openMix(s){
+  if(!s)return;mixSrc=s;mixOut=songs.find(x=>x.src===s.id)||null;
+  $('mxSong').textContent=s.name;$('steps').innerHTML='';$('prog').hidden=true;$('err').hidden=true;
+  $('res').hidden=!mixOut;if(mixOut&&mixOut.info)showRes(mixOut.info);else $('res').hidden=true;
+  $('go').textContent=mixOut?'Mixa igen':'Mixa låten';$('go').disabled=false;
+  $('mx').hidden=false;$('go').focus();
+}
+function closeMix(){if(busy)return;$('mx').hidden=true}
+$('mxX').onclick=closeMix;
+$('mx').addEventListener('click',e=>{if(e.target===$('mx'))closeMix()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('mx').hidden)closeMix()});
+$('sty').onclick=e=>{const b=e.target.closest('button');if(!b||busy)return;$('sty').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));style=b.dataset.s};
+function step(n){$('steps').innerHTML=STEPS.map((t,i)=>`<li class="${i<n?'ok':i===n?'go':''}">${t}</li>`).join('')}
+const prog=p=>{$('prog').hidden=false;$('progI').style.width=Math.round(p*100)+'%'};
+
+const dB=x=>20*Math.log10(Math.max(x,1e-9));
+function rms(a){let s=0;for(let i=0;i<a.length;i++)s+=a[i]*a[i];return Math.sqrt(s/a.length)}
+async function decode(blob){const oc=new OfflineAudioContext(2,1,SR);return await oc.decodeAudioData(await blob.arrayBuffer())}
+async function band(buf,type,f,q,start,len){
+  const oc=new OfflineAudioContext(1,len,SR),src=oc.createBufferSource();src.buffer=buf;let n=src;
+  if(type){const b=oc.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q||.707;src.connect(b);n=b}
+  n.connect(oc.destination);src.start(0,start/SR);return rms((await oc.startRendering()).getChannelData(0));
+}
+async function analyse(buf){
+  const L=buf.getChannelData(0),R=buf.numberOfChannels>1?buf.getChannelData(1):L;
+  let pk=0,ss=0,m=0,sd=0;
+  for(let i=0;i<L.length;i++){const l=L[i],r=R[i];pk=Math.max(pk,Math.abs(l),Math.abs(r));ss+=(l*l+r*r)/2;const M=(l+r)/2,S=(l-r)/2;m+=M*M;sd+=S*S}
+  const len=Math.min(buf.length,SR*40),start=Math.max(0,Math.floor((buf.length-len)/2));
+  const full=await band(buf,null,0,0,start,len);
+  const B=[['sub_under_60Hz','lowpass',60],['bas_60_250Hz','bandpass',130,.8],['lagmellan_250_800Hz','bandpass',450,.9],['mellan_800_2500Hz','bandpass',1400,.9],['narvaro_2500_6000Hz','bandpass',3800,.9],['luft_over_8000Hz','highpass',8000]];
+  const bands={};for(const[k,t,f,q]of B){bands[k]=+(dB(await band(buf,t,f,q,start,len))-dB(full)).toFixed(1);await sleep()}
+  return{langd_sek:Math.round(buf.duration),kanaler:buf.numberOfChannels,topp_dBFS:+dB(pk).toFixed(1),rms_dBFS:+dB(Math.sqrt(ss/L.length)).toFixed(1),crest_dB:+(dB(pk)-dB(Math.sqrt(ss/L.length))).toFixed(1),stereobredd_side_mot_mid_dB:+(dB(Math.sqrt(sd))-dB(Math.sqrt(m))).toFixed(1),band_relativt_helheten_dB:bands};
+}
+const cl=(v,a,b,d)=>{v=+v;return isFinite(v)?Math.min(b,Math.max(a,v)):d};
+function clean(p){p=p||{};const g=o=>o||{};return{
+  hp:cl(p.hp,20,60,30),
+  low:{f:cl(g(p.low).f,60,200,100),g:cl(g(p.low).g,-6,6,0)},
+  mud:{f:cl(g(p.mud).f,200,800,350),g:cl(g(p.mud).g,-6,3,0),q:cl(g(p.mud).q,.5,3,1)},
+  pres:{f:cl(g(p.pres).f,1500,6000,3000),g:cl(g(p.pres).g,-4,6,0),q:cl(g(p.pres).q,.5,3,1)},
+  high:{f:cl(g(p.high).f,6000,14000,10000),g:cl(g(p.high).g,-4,6,0)},
+  comp:{th:cl(g(p.comp).th,-30,-6,-18),ratio:cl(g(p.comp).ratio,1.2,6,2),att:cl(g(p.comp).att,.003,.05,.015),rel:cl(g(p.comp).rel,.05,.5,.2)},
+  width:cl(p.width,.8,1.4,1),target:cl(p.target,-16,-10,-13),
+  why:typeof p.why==='string'?p.why.slice(0,400):''}}
+function autoParams(a){const b=a.band_relativt_helheten_dB,big=/bas/i.test(style),hot=/Högre/.test(style),warm=/Varm/.test(style),voc=/sång/.test(style);
+  return clean({hp:a.band_relativt_helheten_dB.sub_under_60Hz>-6?35:25,
+    low:{f:100,g:Math.max(-4,Math.min(4,(-6-b.bas_60_250Hz)*.5))+(big?2.5:0)},
+    mud:{f:350,g:b.lagmellan_250_800Hz>-6?-2:-0.5,q:1.2},
+    pres:{f:3200,g:Math.max(-2,Math.min(4,(-14-b.narvaro_2500_6000Hz)*.4))+(voc?2:0)-(warm?1:0),q:1},
+    high:{f:10000,g:Math.max(-2,Math.min(4,(-22-b.luft_over_8000Hz)*.3))-(warm?1.5:0)},
+    comp:{th:a.rms_dBFS-4,ratio:hot?3.5:a.crest_dB>16?2.5:1.8,att:.012,rel:.18},
+    width:a.kanaler>1?(hot?1.15:1.08):1,target:hot?-11:warm?-14:-12.5,
+    why:'Automatisk mix utifrån mätningarna: bas, diskant och närvaro har jämnats ut, dynamiken har stramats åt lite och ljudnivån har höjts till en jämn, stark nivå.'})}
+async function askAI(a){
+  try{const r=await fetch('/api/mix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({analysis:a,style})});
+    if(!r.ok)return null;const j=await r.json();return j&&typeof j==='object'&&!j.error?j:null}
+  catch(e){return null}
+}
+async function renderMix(buf,p){
+  const ch=buf.numberOfChannels>1?2:1,oc=new OfflineAudioContext(2,buf.length,SR),src=oc.createBufferSource();src.buffer=buf;
+  const bq=(t,f,g,q)=>{const n=oc.createBiquadFilter();n.type=t;n.frequency.value=f;if(g!=null)n.gain.value=g;if(q)n.Q.value=q;return n};
+  const nodes=[bq('highpass',p.hp,null,.707),bq('lowshelf',p.low.f,p.low.g),bq('peaking',p.mud.f,p.mud.g,p.mud.q),bq('peaking',p.pres.f,p.pres.g,p.pres.q),bq('highshelf',p.high.f,p.high.g)];
+  let last=src;for(const n of nodes){last.connect(n);last=n}
+  if(ch===2&&p.width!==1){
+    const sp=oc.createChannelSplitter(2),mg=oc.createChannelMerger(2),a=(1+p.width)/2,b=(1-p.width)/2;
+    const G=v=>{const g=oc.createGain();g.gain.value=v;return g};
+    const ll=G(a),rl=G(b),rr=G(a),lr=G(b);
+    last.connect(sp);sp.connect(ll,0);sp.connect(lr,0);sp.connect(rr,1);sp.connect(rl,1);
+    ll.connect(mg,0,0);rl.connect(mg,0,0);rr.connect(mg,0,1);lr.connect(mg,0,1);last=mg;
+  }
+  const c=oc.createDynamicsCompressor();c.threshold.value=p.comp.th;c.ratio.value=p.comp.ratio;c.attack.value=p.comp.att;c.release.value=p.comp.rel;c.knee.value=6;
+  last.connect(c);c.connect(oc.destination);src.start();
+  const out=await oc.startRendering();
+  // nivå + mjuk limiter (tak −1 dBFS)
+  const Lc=out.getChannelData(0),Rc=out.getChannelData(1);let ss=0;for(let i=0;i<Lc.length;i++)ss+=(Lc[i]*Lc[i]+Rc[i]*Rc[i])/2;
+  const gain=Math.pow(10,Math.min(12,p.target-dB(Math.sqrt(ss/Lc.length)))/20),ce=.89,t=.6;
+  for(const d of[Lc,Rc])for(let i=0;i<d.length;i++){let y=d[i]*gain,ay=Math.abs(y);if(ay>t)y=Math.sign(y)*(t+(ce-t)*Math.tanh((ay-t)/(ce-t)));d[i]=y}
+  return out;
+}
+function loadLame(){return window.lamejs?Promise.resolve():new Promise((res,rej)=>{const urls=['https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js','https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js'];
+  const tryN=k=>{if(k>=urls.length)return rej(new Error('lame'));const s=document.createElement('script');s.src=urls[k];s.onload=()=>window.lamejs?res():tryN(k+1);s.onerror=()=>tryN(k+1);document.head.appendChild(s)};tryN(0)})}
+async function toMp3(buf){
+  await loadLame();const enc=new lamejs.Mp3Encoder(2,SR,192),L=buf.getChannelData(0),R=buf.getChannelData(1),n=L.length,bs=1152,out=[],l=new Int16Array(bs),r=new Int16Array(bs);
+  for(let i=0,k=0;i<n;i+=bs,k++){const m=Math.min(bs,n-i);for(let j=0;j<m;j++){l[j]=Math.max(-1,Math.min(1,L[i+j]))*32767;r[j]=Math.max(-1,Math.min(1,R[i+j]))*32767}
+    const d=enc.encodeBuffer(l.subarray(0,m),r.subarray(0,m));if(d.length)out.push(new Uint8Array(d));if(k%150===0){prog(i/n);await sleep()}}
+  const e=enc.flush();if(e.length)out.push(new Uint8Array(e));prog(1);return new Blob(out,{type:'audio/mpeg'});
+}
+const sg=v=>(v>0?'+':'')+(+v).toFixed(1)+' dB';
+function showRes(info){
+  const p=info.p;$('whyH').textContent=info.ai?'Så här mixade AI:n':'Så här mixades låten';$('why').textContent=p.why||'';
+  const rows=[['Bas',`${sg(p.low.g)} vid ${Math.round(p.low.f)} Hz`],['Lerighet',`${sg(p.mud.g)} vid ${Math.round(p.mud.f)} Hz`],['Närvaro',`${sg(p.pres.g)} vid ${(p.pres.f/1000).toFixed(1)} kHz`],['Diskant',`${sg(p.high.g)} vid ${(p.high.f/1000).toFixed(0)} kHz`],['Kompressor',`${p.comp.ratio.toFixed(1)}:1 från ${Math.round(p.comp.th)} dB`],['Stereobredd',Math.round(p.width*100)+' %'],['Volym före',info.before+' dB RMS'],['Volym efter',p.target.toFixed(1)+' dB RMS']];
+  $('prm').innerHTML=rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('');
+  $('res').hidden=false;$('dl').hidden=!downloads;$('dlNote').textContent=downloads?'Den mixade låten ligger också i din spellista.':'Den mixade låten ligger i din spellista. Nedladdning fungerar inte i den här vyn.';
+  markAB();
+}
+function markAB(){const c=songs[cur];$('abO').setAttribute('aria-pressed',!!(c&&c===mixSrc));$('abM').setAttribute('aria-pressed',!!(c&&c===mixOut))}
+function ab(s){if(!s)return;const t=(songs[cur]===mixSrc||songs[cur]===mixOut)?au.currentTime:0;const i=songs.indexOf(s);if(i<0)return;load(i,true,t);setTimeout(markAB,50)}
+$('abO').onclick=()=>ab(mixSrc);$('abM').onclick=()=>ab(mixOut);
+$('dl').onclick=()=>mixOut&&download(mixOut);
+
+$('go').onclick=async()=>{
+  if(busy||!mixSrc)return;busy=true;$('go').disabled=true;$('err').hidden=true;$('res').hidden=true;$('prog').hidden=true;
+  try{
+    step(0);const buf=await decode(mixSrc.blob);const a=await analyse(buf);
+    step(1);let raw=await askAI(a);const ai=!!raw;const p=clean(raw||autoParams(a));if(!p.why)p.why=autoParams(a).why;if(a.kanaler<2)p.width=1;
+    step(2);await sleep();const out=await renderMix(buf,p);
+    step(3);const blob=await toMp3(out);
+    const info={p,ai,before:a.rms_dBFS};
+    if(mixOut){const i=songs.indexOf(mixOut);if(i>=0){if(cur===i){au.pause();au.removeAttribute('src');cur=-1}songs.splice(i,1);del(mixOut.id)}}
+    const s={id:newId(),name:mixSrc.name+' (AI-mix)',blob,ext:'mp3',mixed:true,src:mixSrc.id,info,col:mixSrc.col,url:URL.createObjectURL(blob),dur:out.duration};
+    const at=songs.indexOf(mixSrc)+1;s.order=(mixSrc.order||0)+0.5;songs.splice(at,0,s);if(cur>=at)cur++;save(s);mixOut=s;
+    step(4);$('prog').hidden=true;render();showRes(info);$('go').textContent='Mixa igen';
+    if(!ai)$('whyH').textContent='Automatisk mix (AI var inte tillgänglig)';
+  }catch(e){$('err').hidden=false;$('err').textContent=/lame/.test(e&&e.message)?'Kunde inte ladda MP3-kodaren. Kolla internet och försök igen.':'Det gick inte att mixa den här filen. Prova en annan låt.';$('steps').innerHTML=''}
+  busy=false;$('go').disabled=false;
+};
+
+/* ---------- start ---------- */
+const dr=$('drop');
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dr.classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)dr.classList.remove('over')}));
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+dr.onclick=()=>$('file').click();
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!$('mx').hidden)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight'&&e.shiftKey)next(true);if(e.key==='ArrowLeft'&&e.shiftKey)prev()});
+if('mediaSession' in navigator){try{navigator.mediaSession.setActionHandler('nexttrack',()=>next(true));navigator.mediaSession.setActionHandler('previoustrack',prev)}catch(_){}}
+
+try{const v=localStorage.getItem('mp-vol');if(v){$('vol').value=v;au.volume=v/100}else au.volume=.8}catch(_){au.volume=.8}
+render();setState();
+sample=true;
+downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data),a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);return{status:'saved'}}};
+render();
+openDB().then(async h=>{
+  dbh=h;
+  if(!h){$('note').textContent='Låtarna sparas bara tills du stänger sidan';return}
+  const all=await tx('readonly',st=>st.getAll())||[];
+  const playing=songs[cur],ids=new Set(songs.map(s=>s.id));
+  songs=all.filter(s=>!ids.has(s.id)).sort((a,b)=>a.order-b.order).concat(songs);
+  if(playing)cur=songs.indexOf(playing);
+  render();if(cur<0&&songs.length)load(0,false);
+});
+}
+</script>
+</body>
+</html>
