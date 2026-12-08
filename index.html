@@ -22,6 +22,7 @@ button{cursor:pointer;border:0;background:none;min-height:44px;min-width:44px;bo
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;text-wrap:balance;font-weight:700}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -510,7 +511,7 @@ async function call(url,body){
   if(r.status===503)throw new Error('AI är inte inkopplad på servern. Lägg in AI_GATEWAY_API_KEY i Vercel.');
   if(!r.ok){let d='',st=r.status;try{const j=await r.json();d=j.detail||j.error||'';st=j.status||st}catch(_){}
     if(/copyright|artist|prohibit|policy/i.test(d))throw new Error('AI:n sa nej till beskrivningen – prova utan riktiga artist- eller låtnamn.');
-    if(st===402||/credit|insufficient|payment|billing/i.test(d))throw new Error('AI-krediterna på Vercel är slut eller saknas. Lägg till krediter under AI Gateway i Vercel. ('+st+')');
+    if(st===402||/credit|insufficient|payment|billing/i.test(d))throw new Error('AI-krediterna på Vercel är slut eller saknas. Lägg till krediter under AI Gateway i Vercel. ('+st+') Vercel säger: '+d);
     if(st===401||st===403)throw new Error('Vercel AI Gateway nekade åtkomst ('+st+'). Skapa en AI Gateway-nyckel och lägg in den som AI_GATEWAY_API_KEY i Vercel.');
     throw new Error('AI:n kunde inte göra det här ('+st+(d?': '+d:'')+')')}
   return r;
