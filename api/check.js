@@ -19,7 +19,7 @@ module.exports = async (req, res) => {
   try {
     const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
       method: 'POST', headers: H,
-      body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', max_tokens: 10, messages: [{ role: 'user', content: 'Svara bara: ok' }] }),
+      body: JSON.stringify({ model: q.model || 'nvidia/nemotron-3.5-lightning-free', max_tokens: 2000, messages: [{ role: 'user', content: 'Svara bara: ok' }] }),
     });
     const t = await r.text();
     out.text = { status: r.status, body: r.ok ? cut((JSON.parse(t).choices || [{}])[0].message?.content) : cut(t) };

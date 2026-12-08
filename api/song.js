@@ -65,5 +65,6 @@ module.exports = async (req, res) => {
       console.error('song error', last.msg);
     }
   }
+  if (/free tier/i.test(last.msg)) return res.status(402).json({ error: 'free-tier', status: 402, detail: 'free tier' });
   return res.status(502).json({ error: 'ai', status: last.status, detail: last.msg.slice(0, 200) });
 };

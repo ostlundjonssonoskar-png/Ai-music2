@@ -1,3 +1,4 @@
+const { chatJSON } = require('./_ai');
 // AI-mix: tar emot mätvärden från en låt och låter Claude välja masteringinställningar.
 // Prompten byggs här på servern så att sidan inte kan användas som en öppen AI-proxy.
 const STYLES = [
@@ -43,22 +44,7 @@ Svara ENDAST med JSON i exakt detta format (siffror, inga enheter):
 {"hp":Hz 20-60,"low":{"f":60-200,"g":dB -6..6},"mud":{"f":200-800,"g":dB -6..3,"q":0.5-3},"pres":{"f":1500-6000,"g":dB -4..6,"q":0.5-3},"high":{"f":6000-14000,"g":dB -4..6},"comp":{"th":dB -30..-6,"ratio":1.2-6,"att":sek 0.003-0.05,"rel":sek 0.05-0.5},"width":0.8-1.4,"target":mål-RMS i dBFS -16..-10,"why":"2-3 meningar på enkel svenska om vad du hörde i mätvärdena och vad du ändrade"}
 Var försiktig: små justeringar låter oftast bäst. Om låten är mono (kanaler 1) ska width vara 1.`;
 
-  try {
-    const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', max_tokens: 700, messages: [{ role: 'user', content: prompt }] }),
-    });
-    if (!r.ok) {
-      console.error('AI Gateway', r.status, (await r.text()).slice(0, 300));
-      return res.status(502).json({ error: 'ai', status: r.status });
-    }
-    const j = await r.json();
-    const txt = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
-    const m = txt.match(/\{[\s\S]*\}/);
-    return res.status(200).json(JSON.parse(m[0]));
-  } catch (e) {
-    console.error('mix error', e && e.message);
-    return res.status(502).json({ error: 'parse' });
-  }
+  const out = await chatJSON(token, prompt);
+  if (!out.ok) return res.status(502).json({ error: 'ai', status: out.status, detail: out.msg.slice(0, 200) });
+  return res.status(200).json(out.data);
 };
