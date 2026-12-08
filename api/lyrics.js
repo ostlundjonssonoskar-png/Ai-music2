@@ -29,29 +29,34 @@ Regler: nämn aldrig riktiga artister, band eller låtar, och kopiera aldrig bef
 "prompt" ska vara en musikbeskrivning på engelska (max 400 tecken) för en AI-musikmodell: genre, tempo i BPM, tonart-känsla, instrument, sångröst (${instrumental ? 'no vocals, instrumental' : voice === 'Kvinnlig' ? 'female vocals' : voice === 'Manlig' ? 'male vocals' : 'välj röst'}), stämning och produktion.
 Svara ENDAST med JSON: {"title":"kort titel","lyrics":"låttexten med radbrytningar","prompt":"..."}`;
 
-  try {
-    const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),
-    });
-    if (!r.ok) {
-      const msg = (await r.text()).slice(0, 500);
-      console.error('lyrics AI', r.status, msg);
-      return res.status(502).json({ error: 'ai', status: r.status, detail: msg.slice(0, 200) });
+  let last = { status: 0, msg: '' };
+  for (const model of ['anthropic/claude-haiku-5.5', 'anthropic/claude-haiku-4.5']) {
+    try {
+      const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),
+      });
+      if (!r.ok) {
+        last = { status: r.status, msg: (await r.text()).slice(0, 500) };
+        console.error('lyrics AI', model, last.status, last.msg);
+        if ([401, 402, 403].includes(r.status)) break;
+        continue;
+      }
+      const j = await r.json();
+      const txt = j.choices?.[0]?.message?.content || '';
+      const o = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
+      return res.status(200).json({
+        title: str(o.title, 80) || 'Min AI-låt',
+        lyrics: instrumental ? '' : str(o.lyrics, 3000),
+        prompt: str(o.prompt, 600),
+        instrumental,
+        seconds,
+      });
+    } catch (e) {
+      last = { status: 502, msg: String(e && e.message) };
+      console.error('lyrics error', model, last.msg);
     }
-    const j = await r.json();
-    const txt = j.choices?.[0]?.message?.content || '';
-    const o = JSON.parse(txt.match(/\{[\s\S]*\}/)[0]);
-    return res.status(200).json({
-      title: str(o.title, 80) || 'Min AI-låt',
-      lyrics: instrumental ? '' : str(o.lyrics, 3000),
-      prompt: str(o.prompt, 600),
-      instrumental,
-      seconds,
-    });
-  } catch (e) {
-    console.error('lyrics error', e && e.message);
-    return res.status(502).json({ error: 'parse', detail: String(e && e.message).slice(0, 200) });
   }
+  return res.status(502).json({ error: 'ai', status: last.status, detail: last.msg.slice(0, 200) });
 };

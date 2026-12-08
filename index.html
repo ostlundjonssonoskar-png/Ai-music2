@@ -527,7 +527,17 @@ $('crGo').onclick=async()=>{
     crData=await r.json();crData.desc=desc;
     $('crTitle').value=crData.title;$('crLyrics').value=crData.lyrics;$('crLyF').hidden=crData.instrumental;
     crShow('lyrics');$('crMake').focus();
-  }catch(e){crErr(e.message)}
+  }catch(e){
+    if(/lösenord|nekade|krediter/.test(e.message)){crErr(e.message)}
+    else{
+      // Text-AI:n svarade inte: låt musik-AI:n skriva texten själv.
+      const vmap={Kvinnlig:'female vocals',Manlig:'male vocals',Instrumental:'instrumental, no vocals',Automatisk:''};
+      crData={title:(desc||'Min AI-låt').split(/\s+/).slice(0,5).join(' ').replace(/^./,c=>c.toUpperCase()),lyrics:voice==='Instrumental'?'':own,
+        prompt:[desc,styles.join(', '),vmap[voice]].filter(Boolean).join('. ').slice(0,600),instrumental:voice==='Instrumental',seconds:+$('crLen').value,desc};
+      $('crTitle').value=crData.title;$('crLyrics').value=crData.lyrics;$('crLyrics').placeholder='Text-AI:n svarade inte, så musik-AI:n skriver texten själv. Du kan också skriva egen text här.';$('crLyF').hidden=crData.instrumental;
+      crShow('lyrics');$('crMake').focus();
+    }
+  }
   crDone();crBusy=false;$('crGo').disabled=false;
 };
 $('crMake').onclick=async()=>{

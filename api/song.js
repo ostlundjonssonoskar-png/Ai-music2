@@ -18,39 +18,52 @@ module.exports = async (req, res) => {
   const t = token(req);
   if (!t) return res.status(503).json({ error: 'no-ai' });
 
-  const text = instrumental || !lyrics
+  const text = instrumental
     ? `${prompt}\nInstrumental only, no vocals.`
-    : `${prompt}\n\nLyrics:\n${lyrics}`;
+    : lyrics
+      ? `${prompt}\n\nLyrics:\n${lyrics}`
+      : `${prompt}\nWith vocals. Write fitting lyrics in the same language as the description.`;
 
-  try {
-    const r = await fetch('https://ai-gateway.vercel.sh/v4/ai/speech-model', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + t,
-        'ai-gateway-protocol-version': '0.0.1',
-        'ai-speech-model-specification-version': '4',
-        'ai-model-id': 'elevenlabs/music-v2.5',
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        text: text.slice(0, 4000),
-        outputFormat: 'mp3',
-        providerOptions: { elevenlabs: { musicLengthMs: seconds * 1000 } },
-      }),
-    });
-    if (!r.ok) {
-      const msg = (await r.text()).slice(0, 500);
-      console.error('music AI', r.status, msg);
-      return res.status(502).json({ error: 'ai', status: r.status, detail: msg.slice(0, 200) });
-    }
-    const j = await r.json();
-    if (!j.audio) return res.status(502).json({ error: 'no-audio' });
-    const buf = Buffer.from(j.audio, 'base64');
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).send(buf);
-  } catch (e) {
-    console.error('song error', e && e.message);
-    return res.status(502).json({ error: 'fail' });
+  // Prova flera modeller och, om parametern inte godtas, utan längdinställning.
+  const tries = [];
+  for (const model of ['elevenlabs/music-v2.5', 'elevenlabs/music-v2']) {
+    tries.push({ model, opts: { elevenlabs: { musicLengthMs: seconds * 1000 } } });
+    tries.push({ model, opts: null });
   }
+  let last = { status: 0, msg: '' };
+  for (const t2 of tries) {
+    try {
+      const body = { text: text.slice(0, 4000), outputFormat: 'mp3' };
+      if (t2.opts) body.providerOptions = t2.opts;
+      const r = await fetch('https://ai-gateway.vercel.sh/v4/ai/speech-model', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + t,
+          'ai-gateway-protocol-version': '0.0.1',
+          'ai-speech-model-specification-version': '4',
+          'ai-model-id': t2.model,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        if (j.audio) {
+          res.setHeader('Content-Type', 'audio/mpeg');
+          res.setHeader('Cache-Control', 'no-store');
+          return res.status(200).send(Buffer.from(j.audio, 'base64'));
+        }
+        last = { status: 502, msg: 'inget ljud i svaret' };
+      } else {
+        last = { status: r.status, msg: (await r.text()).slice(0, 500) };
+        console.error('music AI', t2.model, !!t2.opts, last.status, last.msg);
+        // Nekad åtkomst eller slut på krediter: andra modeller hjälper inte.
+        if ([401, 402, 403].includes(r.status)) break;
+      }
+    } catch (e) {
+      last = { status: 502, msg: String(e && e.message) };
+      console.error('song error', last.msg);
+    }
+  }
+  return res.status(502).json({ error: 'ai', status: last.status, detail: last.msg.slice(0, 200) });
 };
