@@ -508,7 +508,11 @@ async function call(url,body){
   const r=await fetch(url,{method:'POST',headers:hdrs(),body:JSON.stringify(body)});
   if(r.status===401){$('crPw').hidden=false;$('crPwIn').focus();throw new Error('Skriv sidans lösenord och försök igen.')}
   if(r.status===503)throw new Error('AI är inte inkopplad på servern. Lägg in AI_GATEWAY_API_KEY i Vercel.');
-  if(!r.ok){let d='';try{const j=await r.json();d=j.detail||''}catch(_){}throw new Error('AI:n kunde inte göra det här just nu'+(/copyright|artist|prohibit|policy/i.test(d)?' – prova en beskrivning utan riktiga artist- eller låtnamn.':'. Försök igen om en stund.'))}
+  if(!r.ok){let d='',st=r.status;try{const j=await r.json();d=j.detail||j.error||'';st=j.status||st}catch(_){}
+    if(/copyright|artist|prohibit|policy/i.test(d))throw new Error('AI:n sa nej till beskrivningen – prova utan riktiga artist- eller låtnamn.');
+    if(st===402||/credit|insufficient|payment|billing/i.test(d))throw new Error('AI-krediterna på Vercel är slut eller saknas. Lägg till krediter under AI Gateway i Vercel. ('+st+')');
+    if(st===401||st===403)throw new Error('Vercel AI Gateway nekade åtkomst ('+st+'). Skapa en AI Gateway-nyckel och lägg in den som AI_GATEWAY_API_KEY i Vercel.');
+    throw new Error('AI:n kunde inte göra det här ('+st+(d?': '+d:'')+')')}
   return r;
 }
 $('crGo').onclick=async()=>{

@@ -36,8 +36,9 @@ Svara ENDAST med JSON: {"title":"kort titel","lyrics":"låttexten med radbrytnin
       body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', max_tokens: 1500, messages: [{ role: 'user', content: prompt }] }),
     });
     if (!r.ok) {
-      console.error('lyrics AI', r.status, (await r.text()).slice(0, 300));
-      return res.status(502).json({ error: 'ai', status: r.status });
+      const msg = (await r.text()).slice(0, 500);
+      console.error('lyrics AI', r.status, msg);
+      return res.status(502).json({ error: 'ai', status: r.status, detail: msg.slice(0, 200) });
     }
     const j = await r.json();
     const txt = j.choices?.[0]?.message?.content || '';
@@ -51,6 +52,6 @@ Svara ENDAST med JSON: {"title":"kort titel","lyrics":"låttexten med radbrytnin
     });
   } catch (e) {
     console.error('lyrics error', e && e.message);
-    return res.status(502).json({ error: 'parse' });
+    return res.status(502).json({ error: 'parse', detail: String(e && e.message).slice(0, 200) });
   }
 };
