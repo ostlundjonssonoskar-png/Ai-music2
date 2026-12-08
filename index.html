@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Min musikspelare</title>
-<meta name="claude:search" content="En musikspelare där man lägger in egna låtfiler och lyssnar på dem i en spellista, och låter AI mixa en låt så den låter bättre. Man drar in MP3- eller WAV-filer, väljer stil, jämför original och mix och laddar ner den mixade låten som MP3. Sidan ser ut som en skivspelare med en snurrande vinylskiva. Kallas även mp3-spelare, jukebox, automastering eller AI-mixer.">
+<meta name="claude:search" content="En musikspelare och AI-låtskapare där man skapar egna låtar med AI utifrån en beskrivning, lägger in egna låtfiler och lyssnar på dem i en spellista, och låter AI mixa en låt så den låter bättre. Man drar in MP3- eller WAV-filer, väljer stil, jämför original och mix och laddar ner den mixade låten som MP3. Sidan ser ut som en skivspelare med en snurrande vinylskiva. Kallas även mp3-spelare, jukebox, automastering eller AI-mixer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -34,11 +34,16 @@ header p{margin:4px 0 0;color:var(--mut)}
 .add:hover:not(:disabled){filter:brightness(1.08)}
 .grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(16px,3vw,32px)}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.hbtn{display:flex;flex-wrap:wrap;gap:8px}
+.add.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 </style>
 <div class="wrap">
 <header>
-  <div><h1>Min musikspelare</h1><p>Lägg in dina låtar, lyssna och låt AI mixa dem.</p></div>
-  <button class="add" id="addBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Lägg till låtar</button>
+  <div><h1>Min musikspelare</h1><p>Skapa egna AI-låtar, lägg in dina låtar, lyssna och låt AI mixa dem.</p></div>
+  <div class="hbtn">
+  <button class="add" id="crBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.2 5.8L20 10l-5.8 2.2L12 18l-2.2-5.8L4 10l5.8-2.2z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Skapa AI-låt</button>
+  <button class="add sec" id="addBtn" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Lägg till låtar</button>
+  </div>
   <input type="file" id="file" accept="audio/*" multiple hidden>
 </header>
 
@@ -69,6 +74,9 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
 .vol{display:flex;align-items:center;gap:10px;max-width:280px;margin:0 auto;width:100%}
 .aib{background:rgba(255,255,255,.12);color:#fff;font-weight:700;padding:0 18px;display:inline-flex;gap:8px;align-items:center;justify-content:center;align-self:center}
 .aib:hover:not(:disabled){background:rgba(255,255,255,.2)}
+.lyr{background:rgba(255,255,255,.08);border-radius:14px;padding:0 14px}
+.lyr summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;color:#c9d0ea}
+.lyr div{white-space:pre-wrap;max-height:260px;overflow:auto;padding:0 0 14px;text-align:center;line-height:1.5}
 </style>
 <section class="deck" id="deck" aria-label="Spelare">
   <div class="plate">
@@ -76,6 +84,7 @@ input[type=range]{flex:1;accent-color:var(--acc);height:28px}
     <svg class="arm" viewBox="0 0 100 170" aria-hidden="true"><circle cx="78" cy="16" r="14" fill="#d9dce6"/><circle cx="78" cy="16" r="6" fill="#8a90a6"/><path d="M78 16 L70 120 L46 150" stroke="#d9dce6" stroke-width="6" fill="none" stroke-linecap="round"/><rect x="34" y="144" width="22" height="16" rx="3" fill="#ff4d3d" transform="rotate(-35 45 152)"/></svg>
   </div>
   <div class="now"><b id="nowT">Lägg till en låt för att börja</b><small id="nowS">MP3, WAV, OGG, M4A …</small></div>
+  <details class="lyr" id="lyr" hidden><summary>Visa låttext</summary><div id="lyrT"></div></details>
   <div class="bar"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Spola"><span id="dur">0:00</span></div>
   <div class="ctl">
     <button id="shuf" type="button" aria-label="Blanda" title="Blanda"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
@@ -177,6 +186,53 @@ li>input{flex:1;font-weight:600;border:1px solid var(--acc);border-radius:8px;pa
  </div>
 </div>
 
+<style>
+.cr textarea,.cr input[type=text],.cr input[type=password]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px 14px;font-size:16px;font-family:inherit;color:inherit;resize:vertical}
+.cr textarea:focus,.cr input:focus{outline:2px solid var(--acc);outline-offset:0;border-color:transparent}
+.cr .row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.cr .row b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.cr details{margin:0 0 18px}.cr summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.cr .field{margin-bottom:18px}
+.cr #crLy textarea{min-height:240px;line-height:1.5}
+.two{display:flex;gap:8px;flex-wrap:wrap}.two .add{flex:1;min-width:160px}
+.wait{display:flex;align-items:center;gap:14px;margin-top:18px;background:var(--card);border-radius:14px;padding:16px}
+.wait .sp{flex:none;width:40px;height:40px;border-radius:50%;background:repeating-radial-gradient(circle,#111 0 2px,#2a2a2e 2px 4px);position:relative;animation:spin 1.6s linear infinite}
+.wait .sp::after{content:"";position:absolute;inset:34%;border-radius:50%;background:var(--acc)}
+.wait b{display:block}.wait small{color:var(--mut)}
+</style>
+<div class="ov" id="cr" hidden>
+ <div class="pan cr" role="dialog" aria-modal="true" aria-labelledby="crH">
+  <button class="x" id="crX" type="button" aria-label="Stäng"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <h2 id="crH">Skapa en AI-låt</h2>
+  <p>Beskriv låten, så skriver AI texten och gör musiken med sång.</p>
+  <div id="crForm">
+   <div class="field"><p class="lab"><label for="crDesc">Vad ska låten handla om?</label></p>
+    <textarea id="crDesc" rows="3" maxlength="600" placeholder="T.ex. en glad sommarlåt om att bada i sjön med kompisarna"></textarea></div>
+   <p class="lab">Stil</p>
+   <div class="chips" id="crSty">
+    <button type="button" aria-pressed="false">Pop</button><button type="button" aria-pressed="false">Hiphop</button><button type="button" aria-pressed="false">Rock</button><button type="button" aria-pressed="false">EDM</button><button type="button" aria-pressed="false">Lo-fi</button><button type="button" aria-pressed="false">R&amp;B</button><button type="button" aria-pressed="false">Country</button><button type="button" aria-pressed="false">Visa</button><button type="button" aria-pressed="false">Metal</button><button type="button" aria-pressed="false">Jazz</button>
+   </div>
+   <div class="field"><input type="text" id="crStyle" maxlength="120" placeholder="Egen stil, t.ex. 80-tal, dansband, sorglig piano" aria-label="Egen stil"></div>
+   <p class="lab">Röst</p>
+   <div class="chips" id="crVoice">
+    <button type="button" aria-pressed="true">Automatisk</button><button type="button" aria-pressed="false">Kvinnlig</button><button type="button" aria-pressed="false">Manlig</button><button type="button" aria-pressed="false">Instrumental</button>
+   </div>
+   <div class="field"><div class="row"><label class="lab" for="crLen" style="margin:0">Längd</label><b id="crLenV">2:00</b></div>
+    <input type="range" id="crLen" min="30" max="180" step="15" value="120" style="width:100%"></div>
+   <details id="crOwnD"><summary>Skriv egen låttext (valfritt)</summary><textarea id="crOwn" rows="6" maxlength="3000" placeholder="Klistra in eller skriv din egen text här"></textarea></details>
+   <button class="add" id="crGo" type="button">Skriv låttext</button>
+  </div>
+  <div id="crLy" hidden>
+   <div class="field"><p class="lab"><label for="crTitle">Titel</label></p><input type="text" id="crTitle" maxlength="80"></div>
+   <div class="field" id="crLyF"><p class="lab"><label for="crLyrics">Låttext – ändra om du vill</label></p><textarea id="crLyrics" maxlength="3000"></textarea></div>
+   <div class="two"><button class="add sec" id="crBack" type="button">Tillbaka</button><button class="add" id="crMake" type="button">Skapa låten</button></div>
+  </div>
+  <div class="wait" id="crWait" hidden><div class="sp" aria-hidden="true"></div><div><b id="crWaitT">Skriver låttext …</b><small id="crWaitS"></small></div></div>
+  <div class="field" id="crPw" hidden style="margin-top:16px"><p class="lab"><label for="crPwIn">Sidans lösenord</label></p><input type="password" id="crPwIn" autocomplete="current-password"></div>
+  <p class="err" id="crErr" hidden></p>
+ </div>
+</div>
+
 <div class="toast" id="toast" role="status"><span id="tMsg"></span><button id="undo" type="button">Ångra</button></div>
 <audio id="au" preload="metadata"></audio>
 
@@ -195,7 +251,7 @@ const canDl=s=>!!(s&&s.ext);
 /* ---------- lagring ---------- */
 function openDB(){return new Promise(r=>{try{const q=indexedDB.open('musikspelare',1);q.onupgradeneeded=()=>q.result.createObjectStore('songs',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})}
 function tx(mode,fn){if(!dbh)return Promise.resolve();return new Promise(r=>{try{const t=dbh.transaction('songs',mode);const res=fn(t.objectStore('songs'));t.oncomplete=()=>r(res&&res.result);t.onerror=()=>r()}catch(e){r()}})}
-const save=s=>tx('readwrite',st=>st.put({id:s.id,name:s.name,blob:s.blob,dur:s.dur,col:s.col,order:s.order,ext:s.ext,mixed:!!s.mixed,src:s.src||null,info:s.info||null}));
+const save=s=>tx('readwrite',st=>st.put({id:s.id,name:s.name,blob:s.blob,dur:s.dur,col:s.col,order:s.order,ext:s.ext,mixed:!!s.mixed,src:s.src||null,info:s.info||null,lyrics:s.lyrics||'',gen:!!s.gen}));
 const del=id=>tx('readwrite',st=>st.delete(id));
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
@@ -226,7 +282,7 @@ function render(){
   $('drop').style.padding=songs.length?'18px 16px':'48px 16px';
   ol.innerHTML=songs.map((s,i)=>q&&!s.name.toLowerCase().includes(q)?'':`<li class="${i===cur?'act':''}" data-i="${i}">
     <span class="dot" style="background:${s.col}">${i===cur&&!au.paused?'<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>':i+1}</span>
-    <button class="t" data-a="play"><b>${esc(s.name)}</b><small>${fmt(s.dur)}</small>${s.mixed?'<span class="tag">AI-mix</span>':''}</button>
+    <button class="t" data-a="play"><b>${esc(s.name)}</b><small>${fmt(s.dur)}</small>${s.mixed?'<span class="tag">AI-mix</span>':s.gen?'<span class="tag" style="background:var(--blue)">AI-låt</span>':''}</button>
     ${s.mixed?'':`<button class="ib ai" data-a="mix" aria-label="AI-mixa" title="AI-mixa">${I.ai}</button>`}
     ${canDl(s)&&downloads?`<button class="ib" data-a="dl" aria-label="Ladda ner" title="Ladda ner">${I.dl}</button>`:''}
     <button class="ib" data-a="ren" aria-label="Byt namn" title="Byt namn">${I.ren}</button>
@@ -245,6 +301,8 @@ function load(i,autoplay=true,at=0){
   if(at)au.addEventListener('loadedmetadata',()=>{au.currentTime=Math.min(at,au.duration-0.5)},{once:true});
   $('nowT').textContent=s.name;$('nowS').textContent=`Låt ${i+1} av ${songs.length}`;
   $('lblTxt').textContent=s.name;$('lbl').style.setProperty('--lc',s.col);
+  const ly=s.lyrics||(s.src&&(songs.find(x=>x.id===s.src)||{}).lyrics)||'';
+  $('lyr').hidden=!ly;$('lyrT').textContent=ly.replace(/^\[(.+)\]$/gm,'— $1 —');
   if(autoplay)play();else{setState();render()}
 }
 function play(){if(cur<0){if(songs.length)load(0);return}au.play().catch(()=>toast('Kunde inte spela filen'))}
@@ -288,7 +346,7 @@ ol.addEventListener('click',e=>{
   else if(a==='up'&&i>0){[songs[i-1],songs[i]]=[songs[i],songs[i-1]];[songs[i-1].order,songs[i].order]=[songs[i].order,songs[i-1].order];if(cur===i)cur--;else if(cur===i-1)cur++;save(songs[i]);save(songs[i-1]);render()}
   else if(a==='del'){
     songs.splice(i,1);del(s.id);lastDel={s,i};
-    if(i===cur){au.pause();au.removeAttribute('src');cur=-1;$('nowT').textContent=songs.length?'Välj en låt':'Lägg till en låt för att börja';$('nowS').textContent='';$('lblTxt').textContent='Ingen låt';$('cur').textContent=$('dur').textContent='0:00';$('seek').value=0;setState()}
+    if(i===cur){au.pause();au.removeAttribute('src');cur=-1;$('nowT').textContent=songs.length?'Välj en låt':'Lägg till en låt för att börja';$('nowS').textContent='';$('lblTxt').textContent='Ingen låt';$('lyr').hidden=true;$('cur').textContent=$('dur').textContent='0:00';$('seek').value=0;setState()}
     else if(i<cur)cur--;
     render();toast(`”${s.name}” borttagen`,true);
   }
@@ -364,7 +422,7 @@ function autoParams(a){const b=a.band_relativt_helheten_dB,big=/bas/i.test(style
     width:a.kanaler>1?(hot?1.15:1.08):1,target:hot?-11:warm?-14:-12.5,
     why:'Automatisk mix utifrån mätningarna: bas, diskant och närvaro har jämnats ut, dynamiken har stramats åt lite och ljudnivån har höjts till en jämn, stark nivå.'})}
 async function askAI(a){
-  try{const r=await fetch('/api/mix',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({analysis:a,style})});
+  try{const r=await fetch('/api/mix',{method:'POST',headers:hdrs(),body:JSON.stringify({analysis:a,style})});
     if(!r.ok)return null;const j=await r.json();return j&&typeof j==='object'&&!j.error?j:null}
   catch(e){return null}
 }
@@ -427,13 +485,71 @@ $('go').onclick=async()=>{
   busy=false;$('go').disabled=false;
 };
 
+/* ---------- skapa AI-låt ---------- */
+let pw='';try{pw=localStorage.getItem('mp-pw')||''}catch(_){}
+function hdrs(){const h={'content-type':'application/json'};if(pw)h['x-app-password']=pw;return h}
+let crBusy=false,crData=null,crTimer=null;
+const crShow=v=>{$('crForm').hidden=v!=='form';$('crLy').hidden=v!=='lyrics'};
+function crOpen(){if(!$('mx').hidden)return;$('crErr').hidden=true;$('cr').hidden=false;if(!crBusy)crShow(crData?'lyrics':'form');setTimeout(()=>(crData?$('crMake'):$('crDesc')).focus(),30)}
+function crClose(){$('cr').hidden=true}
+$('crBtn').onclick=crOpen;$('crX').onclick=crClose;
+$('cr').addEventListener('click',e=>{if(e.target===$('cr'))crClose()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('cr').hidden)crClose()});
+$('crSty').onclick=e=>{const b=e.target.closest('button');if(b)b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true')};
+$('crVoice').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('crVoice').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('crOwnD').hidden=b.textContent==='Instrumental'};
+$('crLen').oninput=e=>{$('crLenV').textContent=fmt(+e.target.value)};
+$('crBack').onclick=()=>{crData=null;crShow('form')};
+function crErr(m){$('crErr').textContent=m;$('crErr').hidden=false}
+function crWait(t,s,timed){$('crWait').hidden=false;$('crWaitT').textContent=t;$('crWaitS').textContent=s||'';clearInterval(crTimer);
+  if(timed){const t0=Date.now();crTimer=setInterval(()=>{$('crWaitS').textContent=`${fmt((Date.now()-t0)/1000)} – det brukar ta 30–120 sekunder. Du kan stänga rutan och lyssna på annat så länge.`},1000)}}
+function crDone(){clearInterval(crTimer);$('crWait').hidden=true}
+async function call(url,body){
+  if(!$('crPw').hidden){pw=$('crPwIn').value;try{localStorage.setItem('mp-pw',pw)}catch(_){}}
+  const r=await fetch(url,{method:'POST',headers:hdrs(),body:JSON.stringify(body)});
+  if(r.status===401){$('crPw').hidden=false;$('crPwIn').focus();throw new Error('Skriv sidans lösenord och försök igen.')}
+  if(r.status===503)throw new Error('AI är inte inkopplad på servern. Lägg in AI_GATEWAY_API_KEY i Vercel.');
+  if(!r.ok){let d='';try{const j=await r.json();d=j.detail||''}catch(_){}throw new Error('AI:n kunde inte göra det här just nu'+(/copyright|artist|prohibit|policy/i.test(d)?' – prova en beskrivning utan riktiga artist- eller låtnamn.':'. Försök igen om en stund.'))}
+  return r;
+}
+$('crGo').onclick=async()=>{
+  if(crBusy)return;
+  const desc=$('crDesc').value.trim(),own=$('crOwn').value.trim();
+  if(!desc&&!own){crErr('Skriv vad låten ska handla om.');$('crDesc').focus();return}
+  const styles=[...$('crSty').querySelectorAll('[aria-pressed=true]')].map(b=>b.textContent);if($('crStyle').value.trim())styles.push($('crStyle').value.trim());
+  const voice=$('crVoice').querySelector('[aria-pressed=true]').textContent;
+  crBusy=true;$('crGo').disabled=true;$('crErr').hidden=true;crWait('Skriver låttext …');
+  try{
+    const r=await call('/api/lyrics',{description:desc,style:styles.join(', '),voice,ownLyrics:voice==='Instrumental'?'':own,seconds:+$('crLen').value});
+    crData=await r.json();crData.desc=desc;
+    $('crTitle').value=crData.title;$('crLyrics').value=crData.lyrics;$('crLyF').hidden=crData.instrumental;
+    crShow('lyrics');$('crMake').focus();
+  }catch(e){crErr(e.message)}
+  crDone();crBusy=false;$('crGo').disabled=false;
+};
+$('crMake').onclick=async()=>{
+  if(crBusy||!crData)return;
+  crBusy=true;$('crMake').disabled=true;$('crBack').disabled=true;$('crErr').hidden=true;
+  const title=$('crTitle').value.trim()||crData.title,lyrics=crData.instrumental?'':$('crLyrics').value.trim();
+  crWait('Skapar musiken …','',true);
+  try{
+    const r=await call('/api/song',{prompt:crData.prompt,lyrics,instrumental:crData.instrumental,seconds:crData.seconds});
+    const blob=await r.blob();if(blob.size<1000)throw new Error('Låten blev tom. Försök igen.');
+    const url=URL.createObjectURL(blob);
+    const s={id:newId(),name:title,blob,url,ext:'mp3',gen:true,lyrics,dur:await getDur(url),col:COLS[songs.length%COLS.length],order:Date.now()};
+    songs.push(s);save(s);render();load(songs.length-1);
+    crData=null;crShow('form');$('crDesc').value='';$('crOwn').value='';
+    crClose();toast(`”${title}” är klar och spelas nu`);
+  }catch(e){crErr(e.message)}
+  crDone();crBusy=false;$('crMake').disabled=false;$('crBack').disabled=false;
+};
+
 /* ---------- start ---------- */
 const dr=$('drop');
 ['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();dr.classList.add('over')}));
 ['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||!e.relatedTarget)dr.classList.remove('over')}));
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
 dr.onclick=()=>$('file').click();
-document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||!$('mx').hidden)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight'&&e.shiftKey)next(true);if(e.key==='ArrowLeft'&&e.shiftKey)prev()});
+document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName)||!$('mx').hidden||!$('cr').hidden)return;if(e.code==='Space'){e.preventDefault();$('play').click()}if(e.key==='ArrowRight'&&e.shiftKey)next(true);if(e.key==='ArrowLeft'&&e.shiftKey)prev()});
 if('mediaSession' in navigator){try{navigator.mediaSession.setActionHandler('nexttrack',()=>next(true));navigator.mediaSession.setActionHandler('previoustrack',prev)}catch(_){}}
 
 try{const v=localStorage.getItem('mp-vol');if(v){$('vol').value=v;au.volume=v/100}else au.volume=.8}catch(_){au.volume=.8}
